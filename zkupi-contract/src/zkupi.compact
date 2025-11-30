@@ -1,0 +1,108 @@
+pragma language_version 0.18;
+
+import CompactStandardLibrary;
+import "./compact-contracts/contracts/src/token/FungibleToken"
+  prefix FungibleToken_;
+
+// public state
+export ledger round: Counter;
+
+// user upi id
+// kyc
+// aml
+// ctf
+// zkINR
+// ada balance
+
+struct KycModel {
+  fullName: Opaque<"string">;
+  dateOfBirth: Opaque<"string">;
+  gender: Opaque<"string">;
+  nationality: Opaque<"string">;
+  mobileNumber: Opaque<"string">;
+  emailAddress: Opaque<"string">;
+  residentialAddress: Opaque<"string">;
+}
+
+struct AmlModel {
+  occupation: Opaque<"string">;
+  annualIncomeBracket: Opaque<"string">;
+  sourceOfFunds: Opaque<"string">;
+}
+
+struct CtfModel {
+  fullName: Opaque<"string">;
+  dateOfBirth: Opaque<"string">;
+  address: Opaque<"string">;
+  countryOfOrigin: Opaque<"string">;
+  citizenshipInHighRiskCountry: Boolean;
+  residencyInSanctionedRegions: Boolean;
+  anyAffiliationWithNGOs: Boolean;
+  anyRelationshipWithArmedGroups: Boolean;
+}
+
+
+
+export ledger kycCommitment: Bytes<32>;
+export ledger amlCommitment: Bytes<32>;
+export ledger ctfCommitment: Bytes<32>;
+
+export ledger adaBalance: Bytes<32>;
+
+witness getKYC(): KycModel;
+witness getAML(): AmlModel;
+witness getCTF(): CtfModel;
+
+witness getZkINRBalance(): Uint<64>;
+witness getAdaBalance(): Uint<64>;
+
+export ledger owner: Either<ZswapCoinPublicKey, ContractAddress>;
+
+constructor(  _name: Opaque<"string">,
+  _symbol: Opaque<"string">,
+  _decimals: Uint<8>, _owner: Either<ZswapCoinPublicKey, ContractAddress>) {
+  kycCommitment = persistentHash<KycModel>(disclose(getKYC()));
+  amlCommitment = persistentHash<AmlModel>(disclose(getAML()));
+  ctfCommitment = persistentHash<CtfModel>(disclose(getCTF()));
+  adaBalance = persistentHash<Uint<64>>(disclose(getAdaBalance()));
+  FungibleToken_initialize(_name, _symbol, _decimals);
+
+  owner = disclose(_owner);
+}
+
+export circuit proveKYC(): Boolean {
+  assert(
+    persistentHash<KycModel>(disclose(getKYC())) == kycCommitment,
+    "KYC commitment mismatch"
+  );
+  assert(
+    persistentHash<AmlModel>(disclose(getAML())) == amlCommitment,
+    "AML commitment mismatch"
+  );
+  assert(
+    persistentHash<CtfModel>(disclose(getCTF())) == ctfCommitment,
+    "CTF commitment mismatch"
+  );
+
+  return true;
+}
+
+export circuit mintZkINR(amount: Uint<128>, nonce: Bytes<32>, to: Either<ZswapCoinPublicKey, ContractAddress>): [] {
+  assert(to == owner, "Only owner can mint ZkINR");
+
+  FungibleToken__mint(to, amount);
+}
+
+export circuit transferZkINR(
+  to: Either<ZswapCoinPublicKey, ContractAddress>,
+  value: Uint<128>,
+): Boolean {
+  return FungibleToken_transfer(to, value);
+}
+
+
+// circuit burnAddress(): Either<ZswapCoinPublicKey, ContractAddress>;
+
+export circuit getBurnAddress(): Either<ZswapCoinPublicKey, ContractAddress> {
+  return burnAddress();
+}
